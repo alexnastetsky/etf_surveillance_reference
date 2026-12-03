@@ -48,7 +48,9 @@ def kafka_options(bootstrap: str, connection_string: str) -> dict:
             "kafka.sasl.mechanism": "PLAIN", "kafka.sasl.jaas.config": jaas,
             "kafka.connections.max.idle.ms": "180000", "kafka.metadata.max.age.ms": "180000",
             "kafka.request.timeout.ms": "30000", "kafka.session.timeout.ms": "30000",
-            "startingOffsets": "earliest", "failOnDataLoss": "true"}
+            # TESTING ONLY (zeroops-demo branch, never merge to main): new [zeroops] streams start at "earliest" on
+            # topics whose old events have aged out; skip unreadable ranges instead of failing the query.
+            "startingOffsets": "earliest", "failOnDataLoss": "false"}
 
 
 def read_kafka(spark, opts: dict, topics: str, max_offsets: int | None = None) -> DataFrame:
