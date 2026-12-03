@@ -89,7 +89,7 @@ def etf_alerting(df, batch_id):
 @dp.append_flow(target="etf_alerting", name="to_alerting")
 def to_alerting():
     prices = spark.readStream.table("etf_prices_validated").filter(F.size("errors") == 0)
-    facts = spark.readStream.table("etf_facts_validated").filter(F.size("error_codes") == 0)
+    facts = spark.readStream.table("etf_facts_validated").filter(F.size("errors") == 0)
     return v.envelope(prices, facts)
 
 
