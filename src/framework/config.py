@@ -5,7 +5,7 @@ INDEX_ID = "IDX"                      # market index ticks travel on the prices 
 FACT_TYPES = ["INAV", "NAV", "CA"]
 MSG_TYPES = ["QUOTE", "TRADE", "INDEX"]
 
-TOPIC_PRICES, TOPIC_FACTS, TOPIC_ALERTS = "etf-prices", "etf-facts", "etf-alerts"   # telemetry is in Lakebase, not Kafka
+TOPIC_PRICES, TOPIC_FACT, TOPIC_ALERTS = "etf-prices", "etf-facts", "etf-alerts"   # telemetry is in Lakebase, not Kafka
 
 # Iceberg reads via external metadata (no data copy): ST and MV table properties.
 ICEBERG_PROPS = {
