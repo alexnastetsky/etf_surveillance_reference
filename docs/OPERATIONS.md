@@ -4,8 +4,8 @@
 
 | Component | Kind | Cadence | Start / stop |
 |---|---|---|---|
-| `etf_hot` | Continuous pipeline | 1-second trigger | Start before the market opens; stop after the close. `etf_session` starts and stops it for benchmarks |
-| `etf_history` | Continuous pipeline | 1-minute trigger | Runs alongside `etf_hot`, started after it (it reads its Bronze) |
+| `etf_hot` | Pipeline, run continuously by the continuous job `etf_hot_stream` | 1-second trigger | Unpause `etf_hot_stream` before the market opens; pause it after the close. `etf_session` unpauses and pauses it for benchmarks |
+| `etf_history` | Pipeline, run continuously by the continuous job `etf_history_stream` | 1-minute trigger | Runs alongside `etf_hot`; unpause `etf_history_stream` after `etf_hot_stream` (it reads its Bronze) |
 | `etf_operations` | Continuous job | Reconcile every `reconcile_every_s` (60 s); context every 5 min | Unpause while the pipelines run. Each task loops for an hour and the job restarts it |
 | `etf_gold_refresh` | Scheduled job → `etf_gold` | `gold_refresh_cron` (every 30 min) | Unpause when Gold consumers need it |
 | `etf_governance` | Job (SQL task) | On change | Rerun after changing `governance.sql` (idempotent) |
@@ -102,7 +102,7 @@ correction.
 ## Teardown and cost
 
 **Stop between sessions:**
-- both continuous pipelines;
+- `etf_hot_stream` and `etf_history_stream` (pause them; this cancels the pipeline updates);
 - `etf_operations`;
 - the endpoint, either `etf_endpoint action=down` or `scale_to_zero=true`.
 

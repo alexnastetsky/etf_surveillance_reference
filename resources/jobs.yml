@@ -1,5 +1,30 @@
 resources:
   jobs:
+    # Continuous jobs that run the two streaming pipelines. The job sets the execution mode, so each pipeline runs
+    # continuously (at its pipelines.trigger.interval) while its job is unpaused; pausing the job cancels the update.
+    # Failures end the run and the job restarts it with exponential backoff. Separate jobs because continuous jobs
+    # can't have task dependencies, and so each pipeline is its own asset in run history / Genie ZeroOps.
+    # etf_session unpauses them at the start and pauses them at the end (src/jobs/pipeline_control.py).
+    etf_hot_stream:
+      name: etf_hot_stream
+      max_concurrent_runs: 1
+      continuous:
+        pause_status: ${var.streaming_pause}
+      tasks:
+        - task_key: etf_hot
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.etf_hot.id}
+
+    etf_history_stream:
+      name: etf_history_stream
+      max_concurrent_runs: 1
+      continuous:
+        pause_status: ${var.streaming_pause}
+      tasks:
+        - task_key: etf_history
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.etf_history.id}
+
     etf_train:
       name: etf_train
       description: Train the expected-premium + anomaly model on clean simulated data, register @champion (explain param), write etf_master
@@ -46,7 +71,7 @@ resources:
               - databricks-sdk>=0.81.0
               - mlflow-skinny==3.8.1
 
-    # One benchmark session on synthetic data, the whole cycle in one job: start both continuous pipelines, reset hot-path state (+ the
+    # One benchmark session on synthetic data, the whole cycle in one job: start both streaming pipelines (unpause their continuous jobs), reset hot-path state (+ the
     # scheduled hot-path gap), then the synthetic feed, the context publisher and etf_reconcile in parallel, then stop
     # the pipelines and run the reports. Manual trigger, one run at a time.
     etf_session:
@@ -74,7 +99,9 @@ resources:
           spark_python_task:
             python_file: ../src/jobs/pipeline_control.py
             parameters: ["--action=start", "--hot_id=${resources.pipelines.etf_hot.id}",
-                         "--history_id=${resources.pipelines.etf_history.id}", "--ns=${var.catalog}.${var.schema}"]
+                         "--history_id=${resources.pipelines.etf_history.id}",
+                         "--hot_job_id=${resources.jobs.etf_hot_stream.id}",
+                         "--history_job_id=${resources.jobs.etf_history_stream.id}", "--ns=${var.catalog}.${var.schema}"]
         - task_key: reset_state
           depends_on: [{task_key: start_pipelines}]
           environment_key: lb
@@ -116,7 +143,9 @@ resources:
           spark_python_task:
             python_file: ../src/jobs/pipeline_control.py
             parameters: ["--action=stop", "--hot_id=${resources.pipelines.etf_hot.id}",
-                         "--history_id=${resources.pipelines.etf_history.id}", "--ns=${var.catalog}.${var.schema}"]
+                         "--history_id=${resources.pipelines.etf_history.id}",
+                         "--hot_job_id=${resources.jobs.etf_hot_stream.id}",
+                         "--history_job_id=${resources.jobs.etf_history_stream.id}", "--ns=${var.catalog}.${var.schema}"]
         - task_key: refresh_gold
           depends_on: [{task_key: stop_pipelines}]
           run_if: ALL_DONE

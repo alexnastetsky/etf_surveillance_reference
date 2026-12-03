@@ -50,6 +50,9 @@ variables:
   operations_pause:
     description: PAUSED or UNPAUSED for the continuous etf_operations job (reconcile + context publisher on live feeds)
     default: PAUSED
+  streaming_pause:
+    description: PAUSED or UNPAUSED for the continuous etf_hot_stream / etf_history_stream jobs (etf_session toggles them)
+    default: PAUSED
   reconcile_every_s:
     description: Seconds between etf_reconcile passes in etf_operations
     default: "60"
@@ -67,3 +70,15 @@ targets:
       pipelines_development: false
       tags:
         purpose: etf-surveillance
+
+  # Isolated copy for Genie ZeroOps demos: its own deployment state (.bundle/<name>/zeroops), its own schema (so its
+  # pipelines don't collide with dev's tables) and its own resource names. Triggers stay paused (variable defaults).
+  # Create the schema first: CREATE SCHEMA IF NOT EXISTS <catalog>.etf_zeroops
+  zeroops:
+    presets:
+      name_prefix: "[zeroops] "
+      pipelines_development: false
+      tags:
+        purpose: etf-surveillance-zeroops
+    variables:
+      schema: etf_zeroops

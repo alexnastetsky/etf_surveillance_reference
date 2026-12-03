@@ -87,9 +87,10 @@ databricks bundle deploy --var warehouse_id=<id> --var eh_bootstrap=<NS>.service
 ```
 
 This creates:
-- **Pipelines:** `etf_hot`, `etf_history` and `etf_gold`. The first two are continuous, but deploying doesn't start
-  them.
-- **Jobs:** `etf_train`, `etf_endpoint`, `etf_session`, `etf_history_load`, `etf_reconcile`, `etf_operations`,
+- **Pipelines:** `etf_hot`, `etf_history` and `etf_gold`, all in triggered pipeline mode. `etf_hot` and `etf_history`
+  run continuously under the continuous jobs `etf_hot_stream` and `etf_history_stream`, which deploy paused
+  (`--var streaming_pause`), so deploying doesn't start them.
+- **Jobs:** `etf_hot_stream`, `etf_history_stream`, `etf_train`, `etf_endpoint`, `etf_session`, `etf_history_load`, `etf_reconcile`, `etf_operations`,
   `etf_gold_refresh`, `etf_corrections_impact` and `etf_governance`.
 - **The landing volume.**
 
@@ -115,10 +116,10 @@ databricks bundle run etf_session --params duration_min=15,seed=7,gap_at_min=12,
 ```
 
 `etf_session` runs the whole cycle:
-1. starts both continuous pipelines;
+1. starts both streaming pipelines by unpausing `etf_hot_stream` and `etf_history_stream`;
 2. resets hot-path state and schedules a 60-second hot-path gap;
 3. runs the synthetic feed, the context publisher and reconcile in parallel;
-4. stops the pipelines;
+4. stops the pipelines by pausing both jobs;
 5. refreshes `etf_gold`;
 6. runs the reports in `tools/reports`.
 
@@ -143,7 +144,7 @@ principal deactivated.
 
 1. Point the hot path at your topics and schemas (CUSTOMIZATION.md).
 2. Deploy with `--var fault_injection=false`.
-3. Start `etf_hot`, then `etf_history`.
+3. Unpause `etf_hot_stream`, then `etf_history_stream` (`--var streaming_pause=UNPAUSED`, then deploy).
 4. Unpause the continuous `etf_operations` job (`--var operations_pause=UNPAUSED`, then deploy). It runs
    `etf_reconcile` every `reconcile_every_s` and `publish_context` every 5 minutes.
 5. Unpause `etf_gold_refresh` (`--var gold_refresh_pause=UNPAUSED`) on the schedule you want.

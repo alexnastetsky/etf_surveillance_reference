@@ -1,13 +1,15 @@
 resources:
   pipelines:
     # Hot path: two per-topic validated views -> one alerting flow -> ForEachBatch -> etf-alerts (< 10 s).
-    # Telemetry goes to Lakebase (etf_telemetry), synced to Delta by Lakebase CDF. Continuous; STOP after each session.
+    # Telemetry goes to Lakebase (etf_telemetry), synced to Delta by Lakebase CDF. Runs continuously under the
+    # continuous job etf_hot_stream (pipeline mode stays triggered, as recommended: the job sets the execution mode).
+    # Pause the job after each session.
     etf_hot:
       name: etf_hot
       catalog: ${var.catalog}
       schema: ${var.schema}
       serverless: true
-      continuous: true
+      continuous: false
       channel: CURRENT
       root_path: ../src
       libraries:
@@ -21,6 +23,8 @@ resources:
           - mlflow-skinny==3.8.1
       configuration:
         pipelines.trigger.interval: 1 second
+        # Bound update retries so a broken update fails the job run (and alerts) instead of retrying forever
+        pipelines.numUpdateRetryAttempts: "2"
         spark.sql.session.timeZone: UTC
         etf.secret_scope: ${var.secret_scope}
         etf.eh_bootstrap: ${var.eh_bootstrap}
@@ -38,12 +42,13 @@ resources:
         purpose: etf-surveillance
 
     # Durable path: Bronze -> bitemporal Silver -> alert history (Iceberg-readable), DLQs, completeness. Not on the SLA.
+    # Runs continuously under the continuous job etf_history_stream (pipeline mode triggered).
     etf_history:
       name: etf_history
       catalog: ${var.catalog}
       schema: ${var.schema}
       serverless: true
-      continuous: true
+      continuous: false
       channel: CURRENT
       root_path: ../src
       libraries:
@@ -51,6 +56,8 @@ resources:
             path: ../src/pipelines/etf_history.py
       configuration:
         pipelines.trigger.interval: 1 minute
+        # Bound update retries so a broken update fails the job run (and alerts) instead of retrying forever
+        pipelines.numUpdateRetryAttempts: "2"
         spark.sql.session.timeZone: UTC
         etf.secret_scope: ${var.secret_scope}
         etf.eh_bootstrap: ${var.eh_bootstrap}
